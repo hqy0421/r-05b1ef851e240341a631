@@ -4,6 +4,7 @@ import { requireRule, stageFor } from "../tournament/model.ts";
 import { label, recordObservation, verifyObservation } from "../evidence/timing.ts";
 import { recordPenalty } from "../scoring/race.ts";
 import { fileAppeal, decideAppeal } from "../review/appeals.ts";
+import { disqualifyEntrant, reinstateEntrant } from "../review/disqualification.ts";
 import { startStage, publishStage } from "../tournament/stages.ts";
 import type { State } from "../tournament/model.ts";
 import { importTimingSheet } from "./timing-import.ts";
@@ -20,6 +21,8 @@ export function applyCommand(state: State, input: Record<string, unknown>) {
     case "observe": result = recordObservation(state, stage, input, actor); break;
     case "verify": result = verifyObservation(state, stage, label(input.id, "Observation"), actor); break;
     case "penalize": result = recordPenalty(state, stage, input, actor); break;
+    case "disqualify": result = disqualifyEntrant(state, stage, input, actor); break;
+    case "reinstate": result = reinstateEntrant(state, stage, input, actor); break;
     case "appeal": result = fileAppeal(state, stage, input, actor); break;
     case "decide": result = decideAppeal(state, stage, input, actor); break;
     case "publish": result = publishStage(state, stage, input, actor); break;
@@ -44,9 +47,12 @@ export class Journal {
         const saved = JSON.parse(readFileSync(path, "utf8"));
         if (saved.schema !== 1 || !Number.isSafeInteger(saved.version)
           || !saved.entrants || !Array.isArray(saved.stages) || !Array.isArray(saved.observations)
-          || (saved.briefings !== undefined && !Array.isArray(saved.briefings)) || !Array.isArray(saved.penalties) || !Array.isArray(saved.appeals) || !Array.isArray(saved.journal)) {
+          || (saved.briefings !== undefined && !Array.isArray(saved.briefings)) || !Array.isArray(saved.penalties)
+          || (saved.disqualifications !== undefined && !Array.isArray(saved.disqualifications))
+          || !Array.isArray(saved.appeals) || !Array.isArray(saved.journal)) {
           throw new Error("Unsupported or damaged score journal");
         }
+        saved.disqualifications ??= [];
         this.state = saved;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;

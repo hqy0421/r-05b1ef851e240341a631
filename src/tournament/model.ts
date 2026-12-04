@@ -24,13 +24,25 @@ export interface Observation {
   role: "primary" | "supplement";
 }
 
+export type PenaltyCode = "track-limit" | "unsafe-release";
+
 export interface Penalty {
   id: string;
   stage: StageId;
   entrant: EntrantId;
-  code: "track-limit" | "unsafe-release";
+  code: PenaltyCode;
   ms: number;
   official: string;
+}
+
+export interface Disqualification {
+  id: string;
+  stage: StageId;
+  entrant: EntrantId;
+  reason: string;
+  by: string;
+  version: number;
+  reinstated?: { by: string; reason: string; version: number };
 }
 
 export type Claim =
@@ -57,6 +69,8 @@ export interface Row {
   evidence: string[];
   penalties: { id: string; ms: number }[];
   missing: number[];
+  disqualified: boolean;
+  disqualificationId: string | null;
 }
 
 export interface Publication {
@@ -85,6 +99,7 @@ export interface State {
   stages: Stage[];
   observations: Observation[];
   penalties: Penalty[];
+  disqualifications: Disqualification[];
   appeals: Appeal[];
   journal: { version: number; stage: StageId; kind: string; actor: string }[];
 }

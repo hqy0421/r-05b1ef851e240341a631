@@ -2,6 +2,7 @@ import type { Stage, State } from "./model.ts";
 import { stageFor } from "./model.ts";
 import { stageCoverage } from "../evidence/coverage.ts";
 import { docket } from "../review/docket.ts";
+import { activeRulings } from "../review/disqualification.ts";
 import { qualifyingReport } from "./qualifying.ts";
 import { project } from "../scoring/race.ts";
 
@@ -41,8 +42,11 @@ function resultsReadiness(state: State, stage: Stage): Condition[] {
   const timing = stageCoverage(state, stage.rule.id);
   const queue = docket(state, stage.rule.id);
   const actual = project(state, stage);
-  const missing = timing.entrants.flatMap((entry) => entry.laps.filter((lap) => !lap.effective)
-    .map((lap) => `${entry.entrant} lap ${lap.lap}`));
+  const rulings = activeRulings(state, stage.rule.id);
+  const missing = timing.entrants
+    .filter((entry) => !rulings.has(entry.entrant))
+    .flatMap((entry) => entry.laps.filter((lap) => !lap.effective)
+      .map((lap) => `${entry.entrant} lap ${lap.lap}`));
   const data: Condition = {
     kind: "timing",
     state: missing.length || !stage.starters.length ? "waiting" : "ready",
@@ -61,7 +65,13 @@ function resultsReadiness(state: State, stage: Stage): Condition[] {
     message: same ? "Official result matches the live projection" : "Review the first or revised classification",
     ids: actual.advance,
   };
-  return [data, opinions, update];
+  const ruling: Condition = {
+    kind: "disqualifications",
+    state: rulings.size ? "review" : "ready",
+    message: rulings.size ? "Active disqualifications remove placings but keep recorded laps" : "No active disqualifications",
+    ids: [...rulings.keys()],
+  };
+  return [data, opinions, update, ruling];
 }
 
 export function stageReadiness(state: State, id: string) {

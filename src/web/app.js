@@ -34,9 +34,18 @@ function table(headers, rows) {
 }
 
 function scores(rows) {
-  return table(["Rank", "Entrant", "Raw ms", "Penalty ms", "Total ms", "Best lap ms", "Timing evidence"],
+  return table(["Rank", "Entrant", "Raw ms", "Penalty ms", "Total ms", "Best lap ms", "Status", "Timing evidence"],
     rows.map((row) => [row.rank ?? "—", displayEntrant(row.entrant), row.rawMs, row.penaltyMs,
-      row.totalMs, row.bestMs ?? "—", row.missing.length ? `Missing laps ${row.missing.join(", ")}` : row.evidence.join(", ")]));
+      row.totalMs, row.bestMs ?? "—",
+      row.disqualified ? `Disqualified · ${row.disqualificationId}` : "Classified",
+      row.missing.length ? `Missing laps ${row.missing.join(", ")}` : row.evidence.join(", ")]));
+}
+
+function rulings(records) {
+  if (!records.length) return node("p", "No disqualification rulings.");
+  return table(["Ruling", "Entrant", "Reason", "Issued by", "Status"],
+    records.map((item) => [item.id, displayEntrant(item.entrant), item.reason, item.by,
+      item.reinstated ? `Withdrawn · ${item.reinstated.by} · ${item.reinstated.reason}` : "Active"]));
 }
 
 function publication(record) {
@@ -91,6 +100,7 @@ function render() {
     stage.observations.map((item) => [item.id, item.entrant, item.lap, item.ms, item.source, item.role, item.recorder, item.verifier ?? "Pending"])));
   byId("penalties").replaceChildren(table(["Penalty", "Entrant", "Rule", "Original ms", "Steward"],
     stage.penalties.map((item) => [item.id, item.entrant, item.code, item.ms, item.official])));
+  byId("rulings").replaceChildren(rulings(stage.disqualifications ?? []));
   byId("appeals").replaceChildren(table(["Appeal", "Entrant", "Basis", "Filed by", "Reason", "Decision"],
     stage.appeals.map((item) => [item.id, item.entrant, item.claim.kind === "lap"
       ? `${item.claim.original} → ${item.claim.replacement}`
@@ -102,6 +112,7 @@ function render() {
     if (fields.entrant) setOptions(fields.entrant, stage.starters.map((id) => [id, displayEntrant(id)]));
     if (kind === "verify") setOptions(fields.id, stage.observations.filter((item) => !item.verifier).map((item) => [item.id, `${item.id} · ${item.entrant} lap ${item.lap}`]));
     if (kind === "decide") setOptions(fields.id, stage.appeals.filter((item) => !item.decision).map((item) => [item.id, `${item.id} · ${item.entrant}`]));
+    if (kind === "reinstate") setOptions(fields.id, (stage.disqualifications ?? []).filter((item) => !item.reinstated).map((item) => [item.id, `${item.id} · ${item.entrant}`]));
     if (kind === "observe") {
       fields.lap.max = stage.rule.laps;
       fields.role.querySelector('[value="primary"]').disabled = stage.state === "completed";
@@ -110,6 +121,7 @@ function render() {
     const available = {
       start: stage.ready, publish: stage.state !== "scheduled", observe: stage.state !== "scheduled",
       verify: Boolean(fields.id?.options.length), penalize: stage.state === "running",
+      disqualify: stage.state !== "scheduled", reinstate: Boolean(fields.id?.options.length),
       appeal: stage.state !== "scheduled", decide: Boolean(fields.id?.options.length), trial: stage.starters.length > 0,
     };
     form.hidden = !available[kind];

@@ -1,5 +1,6 @@
 import { requireRule, stageFor } from "./model.ts";
 import type { Publication, State, Stage } from "./model.ts";
+import { activeRulings } from "../review/disqualification.ts";
 
 type Travel = {
   entrant: string;
@@ -8,6 +9,7 @@ type Travel = {
   qualified: boolean;
   actuallyStarted: boolean;
   placement: number | null;
+  disqualified: boolean;
 };
 
 export function qualifyingReport(state: State, stageId: string) {
@@ -17,6 +19,7 @@ export function qualifyingReport(state: State, stageId: string) {
   if (!stage.rule.sources.length) stage.rule.entrants.forEach((entrant) => predicted.add(entrant));
   const union = new Set([...predicted, ...stage.starters, ...incoming.flatMap(({ start }) => start?.advance ?? [])]);
   const official = stage.history.at(-1);
+  const rulingEntrants = new Set(incoming.flatMap(({ from }) => [...activeRulings(state, from.rule.id).keys()]));
   const travellers = [...union].map((entrant): Travel => {
     const inbound = incoming.flatMap(({ latest, from }) => {
       if (!latest?.advance.includes(entrant)) return [];
@@ -27,6 +30,7 @@ export function qualifyingReport(state: State, stageId: string) {
     return {
       entrant, name: state.entrants[entrant] ?? entrant, inbound,
       qualified: predicted.has(entrant), actuallyStarted: stage.starters.includes(entrant), placement,
+      disqualified: rulingEntrants.has(entrant),
     };
   });
   const order = new Map(stage.starters.map((entrant, index) => [entrant, index]));
@@ -41,6 +45,7 @@ export function qualifyingReport(state: State, stageId: string) {
     newlyEligible: travellers.filter((row) => stage.state !== "scheduled" && row.qualified && !row.actuallyStarted)
       .map((row) => row.entrant),
     historicalStarters: travellers.filter((row) => row.actuallyStarted && !row.qualified).map((row) => row.entrant),
+    disqualified: travellers.filter((row) => row.disqualified).map((row) => row.entrant),
   };
 }
 

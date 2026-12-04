@@ -34,6 +34,10 @@ const definition = {
     { name: "status", label: "Status", options: [["", "All"], ["original", "Original"],
       ["reduced", "Reduced"], ["removed", "Removed"]] },
   ],
+  disqualifications: [
+    { name: "entrant", label: "Driver", optional: true },
+    { name: "status", label: "Status", options: [["", "All"], ["active", "Active"], ["withdrawn", "Withdrawn"]] },
+  ],
   qualifying: [],
   path: [],
   editions: [
@@ -43,7 +47,8 @@ const definition = {
   chronology: [
     { name: "actor", label: "Operator", optional: true },
     { name: "kind", label: "Command", options: [["", "Any command"], ["observe", "Time recorded"], ["verify", "Verified"],
-      ["penalize", "Penalty"], ["appeal", "Appeal filed"], ["decide", "Decided"], ["publish", "Published"],
+      ["penalize", "Penalty"], ["disqualify", "Disqualified"], ["reinstate", "Ruling withdrawn"],
+      ["appeal", "Appeal filed"], ["decide", "Decided"], ["publish", "Published"],
       ["start", "Confirmed starters"]] },
     { name: "limit", label: "Page size", type: "number", min: 1, max: 100, value: 25 },
   ],

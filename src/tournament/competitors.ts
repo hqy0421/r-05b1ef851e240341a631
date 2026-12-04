@@ -1,6 +1,7 @@
 import { requireRule } from "./model.ts";
 import type { State, Stage } from "./model.ts";
 import { project } from "../scoring/race.ts";
+import { activeRulings } from "../review/disqualification.ts";
 import { qualifyingReport } from "./qualifying.ts";
 
 export type CompetitorStage = {
@@ -10,8 +11,8 @@ export type CompetitorStage = {
   started: boolean;
   eligible: boolean;
   hasPublication: boolean;
-  official: { edition: number; rank: number | null; totalMs: number; qualified: boolean } | null;
-  live: { rank: number | null; totalMs: number; lapsMissing: number[] } | null;
+  official: { edition: number; rank: number | null; totalMs: number; qualified: boolean; disqualified: boolean } | null;
+  live: { rank: number | null; totalMs: number; lapsMissing: number[]; disqualified: boolean } | null;
   didNotStart?: string;
   approvals: number;
 };
@@ -30,14 +31,20 @@ export function competitorRecord(state: State, id: string) {
     const saved = publicResults[0];
     const official = saved?.rows.find((row) => row.entrant === id);
     const live = project(state, stage).rows.find((row) => row.entrant === id);
+    const activeRuling = activeRulings(state, key).has(id);
     entries.push({
       stage: key, name: stage.rule.name, state: stage.state, started, eligible,
       hasPublication: Boolean(saved),
       official: saved && official ? {
-        edition: saved.number, rank: official.rank, totalMs: official.totalMs, qualified: saved.advance.includes(id),
+        edition: saved.number, rank: official.rank, totalMs: official.totalMs,
+        qualified: saved.advance.includes(id), disqualified: official.disqualified,
       } : null,
-      live: live ? { rank: live.rank, totalMs: live.totalMs, lapsMissing: live.missing } : null,
-      didNotStart: !started && stage.state !== "scheduled" ? "Not included on the recorded grid" : undefined,
+      live: live ? {
+        rank: live.rank, totalMs: live.totalMs, lapsMissing: live.missing, disqualified: live.disqualified,
+      } : null,
+      didNotStart: !started && stage.state !== "scheduled"
+        ? (activeRuling ? "Disqualified — recorded laps remain on file" : "Not included on the recorded grid")
+        : undefined,
       approvals: appeal.filter((row) => row.decision?.outcome === "accepted").length,
     });
   }
@@ -47,6 +54,7 @@ export function competitorRecord(state: State, id: string) {
       started: entries.filter((entry) => entry.started).length,
       eligible: entries.filter((entry) => entry.eligible).length,
       classified: entries.filter((entry) => entry.official?.rank != null).length,
+      disqualified: entries.filter((entry) => entry.live?.disqualified || entry.official?.disqualified).length,
       acceptedAppeals: entries.reduce((total, entry) => total + entry.approvals, 0),
     },
   };

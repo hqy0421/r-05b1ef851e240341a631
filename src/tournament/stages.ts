@@ -22,7 +22,9 @@ export function publishStage(state: State, stage: Stage, input: Record<string, u
   requireRule(stage.state !== "scheduled", "Stage has not started");
   const reason = label(input.reason, "Publication reason", 500);
   const { rows, advance } = project(state, stage);
-  requireRule(rows.length && rows.every((row) => !row.missing.length), "Every starter needs verified readings for all laps");
+  const incomplete = rows.filter((row) => row.missing.length && !row.disqualified);
+  requireRule(rows.length && !incomplete.length,
+    incomplete.length ? "Every starter needs verified readings for all laps" : "No starters to publish");
   requireRule(JSON.stringify(rows) !== JSON.stringify(current(stage)?.rows), "No score change to publish");
   const publication: Publication = {
     number: stage.history.length + 1, version: state.version + 1, rows, advance,
@@ -47,6 +49,7 @@ export function stageView(state: State, stage: Stage) {
       && stage.rule.sources.every((id) => current(stageFor(state, id))),
     observations: state.observations.filter((item) => item.stage === stage.rule.id),
     penalties: state.penalties.filter((item) => item.stage === stage.rule.id),
+    disqualifications: (state.disqualifications ?? []).filter((item) => item.stage === stage.rule.id),
     appeals: state.appeals.filter((item) => item.stage === stage.rule.id),
   };
 }

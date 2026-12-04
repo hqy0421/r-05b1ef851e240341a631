@@ -47,10 +47,10 @@ function splits(report) {
   for (const item of report.laps) {
     view.push(table(
       `Lap ${item.lap}`,
-      ["Entrant", "Lap time", "Lap rank", "Accumulated", "Split rank", "Gap", "Reading"],
+      ["Entrant", "Lap time", "Lap rank", "Accumulated", "Split rank", "Gap", "Reading", "Status"],
       item.values.map((row) => [row.entrant, time(row.timeMs), row.lapRank, time(row.cumulativeMs),
-        row.splitRank, time(row.deltaMs), row.record]),
-    ));
+        row.splitRank, time(row.deltaMs), row.record, row.disqualified ? "DSQ" : ""])),
+    );
     view.push(make("p", `Waiting for verification: ${list(item.pending)} · Missing: ${list(item.missing)}`));
   }
   return view;
@@ -94,12 +94,14 @@ function penalties(report) {
 
 function qualification(report) {
   return [
-    make("p", `Newly eligible: ${list(report.newlyEligible)} · Historical starters: ${list(report.historicalStarters)}`),
+    make("p", `Newly eligible: ${list(report.newlyEligible)} · Historical starters: ${list(report.historicalStarters)}`
+      + (report.disqualified.length ? ` · Disqualified upstream: ${list(report.disqualified)}` : "")),
     table("Source results", ["Stage", "Official edition", "At green flag", "Current qualifiers", "Original qualifiers"],
       report.sources.map((row) => [row.name, row.currentEdition, row.editionAtStart,
         list(row.currentQualifiers), list(row.historicalQualifiers)])),
-    table("Entrants", ["ID", "Name", "Qualified", "Actually started", "Rank", "Qualifying sources"],
-      report.travellers.map((row) => [row.entrant, row.name, yes(row.qualified), yes(row.actuallyStarted), row.placement,
+    table("Entrants", ["ID", "Name", "Qualified", "Actually started", "Disqualified", "Rank", "Qualifying sources"],
+      report.travellers.map((row) => [row.entrant, row.name, yes(row.qualified), yes(row.actuallyStarted),
+        yes(row.disqualified), row.placement,
         list(row.inbound.map((item) => `${item.stage} #${item.edition}`))])),
   ];
 }
@@ -109,12 +111,25 @@ function sourcePath(report) {
     report.links.map((edge) => [edge.from, edge.to, edge.edition, edge.startersEdition]))];
 }
 
+function disqualifications(report) {
+  return [
+    make("p", `${report.counts.active} active · ${report.counts.withdrawn} withdrawn`),
+    table("Post-race rulings", ["Ruling", "Driver", "Reason", "Issued by", "Status", "Reinstatement", "Editions carrying ruling"],
+      report.rows.map(({ ruling, active, carriedEditions }) => [
+        ruling.id, ruling.entrant, ruling.reason, ruling.by, active ? "Active" : "Withdrawn",
+        ruling.reinstated ? `${ruling.reinstated.by} · ${ruling.reinstated.reason}` : "—",
+        list(carriedEditions),
+      ])),
+  ];
+}
+
 function editions(report) {
+  const place = (row) => !row ? "—" : row.disqualified ? "DSQ" : row.rank ?? "—";
   return [
     make("p", `Gained qualification: ${list(report.gainedQualification)} · Lost qualification: ${list(report.lostQualification)}`),
     table(`Edition ${report.before} compared with ${report.after}`,
       ["Driver", "Old rank", "New rank", "Time change", "Differences", "New evidence", "Dropped evidence"],
-      report.changed.map((row) => [row.entrant, row.before?.rank, row.after?.rank, time(row.timeChange),
+      report.changed.map((row) => [row.entrant, place(row.before), place(row.after), time(row.timeChange),
         list(row.changes), list(row.gainedEvidence), list(row.droppedEvidence)])),
   ];
 }
@@ -125,8 +140,8 @@ function history(report) {
       row.appeal && `${row.appeal.id} ${row.appeal.outcome}`]))];
 }
 
-const renderers = { laps: splits, evidence, docket: appealDocket, penalties, qualifying: qualification, path: sourcePath,
-  editions, chronology: history };
+const renderers = { laps: splits, evidence, docket: appealDocket, penalties, disqualifications,
+  qualifying: qualification, path: sourcePath, editions, chronology: history };
 
 export function renderReport(kind, report, box) {
   const heading = make("h2", `Report for ${report.stage ?? report.root ?? "meet"}`);

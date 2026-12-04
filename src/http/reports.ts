@@ -4,6 +4,7 @@ import { lapBoard } from "../scoring/analytics.ts";
 import { compareEditions } from "../scoring/editions.ts";
 import { evidenceTrail } from "../evidence/trail.ts";
 import { docket } from "../review/docket.ts";
+import { disqualificationTrail } from "../review/disqualification.ts";
 import { penaltyTrail } from "../review/penalty-trail.ts";
 import { qualifyingReport, qualificationTree, publicationFor } from "../tournament/qualifying.ts";
 import { chronology } from "../journal/chronology.ts";
@@ -74,6 +75,12 @@ const routes = new Map<string, (state: State, input: URLSearchParams) => unknown
     requireRule(!status || status === "original" || status === "reduced" || status === "removed",
       "Unknown penalty status", 400);
     return penaltyTrail(state, required(values.stage, "stage"), { entrant: values.entrant, code, state: status });
+  }],
+  ["/api/reports/disqualifications", (state, input) => {
+    const values = readFields(input, "stage", "entrant", "status");
+    const status = values.status;
+    requireRule(!status || status === "active" || status === "withdrawn", "Unknown ruling status", 400);
+    return disqualificationTrail(state, required(values.stage, "stage"), { entrant: values.entrant, status });
   }],
   ["/api/reports/qualifying", (state, input) => {
     const values = readFields(input, "stage");

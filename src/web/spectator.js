@@ -69,9 +69,9 @@ function gridStatus(stage) {
 function resultsRows(release, names) {
   const qualifiers = new Set(release.advance);
   return release.rows.map((row) => [
-    row.rank, row.entrant, names[row.entrant] ?? "",
+    row.disqualified ? "DSQ" : row.rank, row.entrant, names[row.entrant] ?? "",
     seconds(row.rawMs), seconds(row.penaltyMs), seconds(row.totalMs), seconds(row.bestMs),
-    qualifiers.has(row.entrant) ? "Qualified" : "—",
+    row.disqualified ? "Disqualified" : qualifiers.has(row.entrant) ? "Qualified" : "—",
   ]);
 }
 
@@ -80,7 +80,9 @@ function display(result, stage, meet) {
   const title = make("h2", stage.rule.name);
   const summary = make("p", `${gridStatus(stage)} · Official edition ${release.number}`);
   const reason = make("p", `Published by ${release.by}: ${release.reason}`);
-  const counts = make("p", `${release.starters.length} recorded starters · ${release.advance.length} qualifiers`);
+  const dsqCount = release.rows.filter((row) => row.disqualified).length;
+  const counts = make("p", `${release.starters.length} recorded starters · ${release.advance.length} qualifiers`
+    + (dsqCount ? ` · ${dsqCount} disqualified (recorded laps retained, no placing)` : ""));
   const rows = table("Official classification", ["Rank", "Driver ID", "Name", "Raw", "Penalty",
     "Total", "Fastest lap", "Next round"], resultsRows(release, meet.entrants));
   board.replaceChildren(title, summary, reason, counts, rows, gapView(release, meet.entrants));

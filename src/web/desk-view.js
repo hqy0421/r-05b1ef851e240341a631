@@ -70,11 +70,15 @@ function directory(result, open) {
 
 function competitor(result) {
   const part = result.participation;
-  return [make("p", `${result.name} · ${part.started} starts · ${part.classified} classified results · ${part.acceptedAppeals} accepted appeals`),
+  return [make("p", `${result.name} · ${part.started} starts · ${part.classified} classified results`
+    + (part.disqualified ? ` · ${part.disqualified} disqualification rulings` : "")
+    + ` · ${part.acceptedAppeals} accepted appeals`),
     table("Participation record", ["Stage", "State", "Eligible now", "Started", "Official", "Official time", "Live time", "Missing laps"],
       result.entries.map((row) => [
-        row.name, row.state, yes(row.eligible), yes(row.started), row.official?.rank ?? row.didNotStart,
-        ticks(row.official?.totalMs), ticks(row.live?.totalMs), names(row.live?.lapsMissing ?? []),
+        row.name, row.state, yes(row.eligible), yes(row.started),
+        row.official?.disqualified ? "DSQ" : row.official?.rank ?? row.didNotStart,
+        ticks(row.official?.totalMs), ticks(row.live?.totalMs),
+        row.live?.disqualified ? `Disqualified · missing ${names(row.live.lapsMissing)}` : names(row.live?.lapsMissing ?? []),
       ]))];
 }
 
@@ -83,9 +87,10 @@ function published(result) {
   const view = [make("h3", `${result.name} · Edition ${document.number}`),
     make("p", `Published by ${document.by} · ${document.reason}`),
     make("p", `Publication recorded at meet version ${document.version} · Qualifiers: ${names(document.advance)}`),
-    table("Official classification", ["Rank", "Driver", "Raw", "Penalty", "Total", "Fastest", "Timing evidence"],
-      document.rows.map((row) => [row.rank, row.entrant, ticks(row.rawMs), ticks(row.penaltyMs), ticks(row.totalMs),
-        ticks(row.bestMs), names(row.evidence)]))];
+    table("Official classification", ["Rank", "Driver", "Raw", "Penalty", "Total", "Fastest", "Status", "Timing evidence"],
+      document.rows.map((row) => [row.disqualified ? "DSQ" : row.rank, row.entrant, ticks(row.rawMs), ticks(row.penaltyMs),
+        ticks(row.totalMs), ticks(row.bestMs),
+        row.disqualified ? `Disqualified · ${row.disqualificationId}` : "Classified", names(row.evidence)]))];
   if (result.sources.length) {
     view.push(table("Source editions used at the start",
       ["Source stage", "Edition"], result.sources.map((item) => [item.name, item.whenStarted])));

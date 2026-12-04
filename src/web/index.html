@@ -28,6 +28,10 @@
   <section><h3>Track penalties</h3><div id="penalties"></div>
     <form data-command="penalize"><label>Entrant<select name="entrant" required></select></label><label>Penalty<select name="code"><option value="track-limit">Track limit · 4 s</option><option value="unsafe-release">Unsafe release · 9 s</option></select></label><label>Steward<input name="actor" required></label><button>Record penalty</button></form>
   </section>
+  <section><h3>Post-race disqualifications</h3><div id="rulings"></div>
+    <form data-command="disqualify"><label>Entrant<select name="entrant" required></select></label><label>Reason<input name="reason" required></label><label>Steward of the course<input name="actor" required></label><button>Disqualify entrant</button></form>
+    <form data-command="reinstate"><label>Active ruling<select name="id" required></select></label><label>Reinstatement reason<input name="reason" required></label><label>Adjudicator<input name="actor" required></label><button>Withdraw ruling</button></form>
+  </section>
   <section><h3>Appeal docket</h3><div id="appeals"></div>
     <form data-command="appeal"><label>Entrant<select name="entrant" required></select></label><label>Claim<select name="claim"><option value="lap">Replace lap reading</option><option value="penalty">Reduce penalty</option></select></label><label>Original evidence or penalty ID<input name="original" required></label><label>Supplemental evidence ID<input name="replacement" required></label><label>New penalty in ms<input name="requestedMs" type="number" min="0" max="9000" value="0"></label><label>Reason<input name="reason" required></label><label>Filed by<input name="actor" required></label><button>File appeal</button></form>
     <form data-command="decide"><label>Pending appeal<select name="id" required></select></label><label>Decision<select name="outcome"><option value="accepted">Accept</option><option value="denied">Deny</option></select></label><label>Reason<input name="reason" required></label><label>Adjudicator<input name="actor" required></label><button>Record decision</button></form>

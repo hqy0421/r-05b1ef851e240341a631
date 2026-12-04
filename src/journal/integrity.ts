@@ -24,6 +24,7 @@ export function integrityReport(state: State, stage?: Stage) {
     }
   }
   const totals = { stages: stages.length, publications: 0, evidence: 0, errors: 0 };
+  const rulings = new Map((state.disqualifications ?? []).map((row) => [row.id, row]));
   for (const item of stages) {
     const id = item.rule.id;
     const complete = state.observations.filter((row) => row.stage === id);
@@ -33,6 +34,9 @@ export function integrityReport(state: State, stage?: Stage) {
     if (actual.size !== item.starters.length) add("duplicate-starter", "Recorded starters repeat", item.starters, id);
     for (const person of actual) {
       if (!Object.hasOwn(state.entrants, person)) add("entrant-missing", "Recorded starter is not on the roster", [person], id);
+    }
+    for (const ruling of (state.disqualifications ?? []).filter((row) => row.stage === id)) {
+      if (!actual.has(ruling.entrant)) add("ruling-grid", "Disqualification names a driver without a recorded start", [ruling.id, ruling.entrant], id);
     }
     for (const initial of item.startBasis) {
       const previous = allStages.get(initial.stage)?.history.find((entry) => entry.number === initial.publication);
@@ -46,6 +50,17 @@ export function integrityReport(state: State, stage?: Stage) {
       for (const row of edition.rows) {
         if (!edition.starters.includes(row.entrant)) {
           add("unlisted-result", "Official result has no matching starter", [String(edition.number), row.entrant], id);
+        }
+        if (row.disqualified) {
+          if (row.rank !== null) add("ruled-rank", "A disclassified row carries a placing", [String(edition.number), row.entrant], id);
+          if (edition.advance.includes(row.entrant)) add("ruled-advance", "A disclassified row is listed as a qualifier", [String(edition.number), row.entrant], id);
+          const ruling = rulings.get(row.disqualificationId ?? "");
+          if (!ruling || ruling.stage !== id || ruling.entrant !== row.entrant) {
+            add("ruling-missing", "Edition references an unavailable disqualification",
+              [String(edition.number), row.entrant, row.disqualificationId ?? "none"], id);
+          }
+        } else if (row.disqualificationId !== null) {
+          add("ruling-orphan", "Classified row carries a disqualification reference", [String(edition.number), row.entrant], id);
         }
         editionEvidence(edition, row.entrant, row.evidence, id);
       }

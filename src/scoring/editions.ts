@@ -35,12 +35,17 @@ function difference(entrant: string, before: Row | null, after: Row | null): Row
   const rankChange = before?.rank != null && after?.rank != null ? after.rank - before.rank : null;
   const timeChange = before && after ? after.totalMs - before.totalMs : null;
   if (rankChange) changes.push("rank");
+  if ((before?.rank == null || after?.rank == null) && before?.rank !== after?.rank) changes.push("placing");
   if (before?.rawMs !== after?.rawMs) changes.push("raw time");
   if (before?.penaltyMs !== after?.penaltyMs) changes.push("penalty time");
   const leftPenalties = before?.penalties.map((item) => `${item.id}:${item.ms}`).join("|");
   const rightPenalties = after?.penalties.map((item) => `${item.id}:${item.ms}`).join("|");
   if (leftPenalties !== rightPenalties) changes.push("penalty evidence");
   if ((before?.missing ?? []).join(",") !== (after?.missing ?? []).join(",")) changes.push("missing laps");
+  if (Boolean(before?.disqualified) !== Boolean(after?.disqualified)
+    || before?.disqualificationId !== after?.disqualificationId) {
+    changes.push("disqualification");
+  }
   return { entrant, before, after, changes, rankChange, timeChange, gainedEvidence, droppedEvidence };
 }
 

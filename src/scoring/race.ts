@@ -1,5 +1,6 @@
 import { effectiveStarters, requireRule } from "../tournament/model.ts";
 import { label } from "../evidence/timing.ts";
+import { activeRulings } from "../review/disqualification.ts";
 import type { Observation, Penalty, State, Stage, Row } from "../tournament/model.ts";
 
 export const penaltyRules = { "track-limit": 4_000, "unsafe-release": 9_000 } as const;
@@ -43,6 +44,7 @@ export function effectiveBasis(state: State, stage: Stage) {
 
 export function project(state: State, stage: Stage, trial?: { entrant: string; code: keyof typeof penaltyRules }) {
   const { laps, penalties } = effectiveBasis(state, stage);
+  const rulings = activeRulings(state, stage.rule.id);
   const rows = effectiveStarters(state, stage).map((entrant): Row => {
     const observations = [];
     const missing = [];
@@ -56,14 +58,18 @@ export function project(state: State, stage: Stage, trial?: { entrant: string; c
     if (trial?.entrant === entrant) entries.push({ id: "trial", ms: penaltyRules[trial.code] });
     const rawMs = observations.reduce((sum, item) => sum + item.ms, 0);
     const penaltyMs = entries.reduce((sum, item) => sum + item.ms, 0);
+    const ruling = rulings.get(entrant) ?? null;
     return { entrant, rank: null, rawMs, penaltyMs, totalMs: rawMs + penaltyMs,
       bestMs: observations.length ? Math.min(...observations.map((item) => item.ms)) : null,
-      evidence: observations.map((item) => item.id), penalties: entries, missing };
+      evidence: observations.map((item) => item.id), penalties: entries, missing,
+      disqualified: ruling !== null, disqualificationId: ruling?.id ?? null };
   });
-  rows.sort((a, b) => Number(Boolean(a.missing.length)) - Number(Boolean(b.missing.length))
+  rows.sort((a, b) => Number(a.disqualified) - Number(b.disqualified)
+    || Number(Boolean(a.missing.length)) - Number(Boolean(b.missing.length))
     || a.totalMs - b.totalMs || (a.bestMs ?? Infinity) - (b.bestMs ?? Infinity)
     || a.entrant.localeCompare(b.entrant, "en"));
-  rows.forEach((item, index) => { if (!item.missing.length) item.rank = index + 1; });
+  let place = 0;
+  rows.forEach((item) => { if (!item.missing.length && !item.disqualified) item.rank = ++place; });
   return { rows, advance: rows.filter((row) => row.rank !== null).slice(0, stage.rule.advance).map((row) => row.entrant) };
 }
 

@@ -1,5 +1,6 @@
 import { stageFor } from "../tournament/model.ts";
 import type { Observation, Publication, State, Stage } from "../tournament/model.ts";
+import { activeRulings } from "../review/disqualification.ts";
 import { effectiveBasis, project } from "./race.ts";
 
 export type TimingMode = "live" | "official";
@@ -21,6 +22,7 @@ type LapRow = {
   record: string;
   verifiedBy?: string;
   source: string;
+  disqualified: boolean;
 };
 
 export function timingByEntrant(state: State, stage: Stage, publication?: Publication) {
@@ -67,6 +69,9 @@ export function lapBoard(state: State, stageId: string, mode: TimingMode, editio
   const available = mode === "live" || Boolean(publication);
   const entrants = available ? publication?.starters ?? project(state, stage).rows.map((row) => row.entrant) : [];
   const byEntrant = timingByEntrant(state, stage, publication);
+  const disqualifiedEntrants = new Set(publication
+    ? publication.rows.filter((row) => row.disqualified).map((row) => row.entrant)
+    : [...activeRulings(state, stageId).keys()]);
   const pendingByLap = new Map<number, Set<string>>();
   if (mode === "live") {
     for (const item of state.observations) {
@@ -100,6 +105,7 @@ export function lapBoard(state: State, stageId: string, mode: TimingMode, editio
       values.push({
         entrant, timeMs: item.ms, cumulativeMs: runningTime, lapRank: 0, splitRank: null,
         deltaMs: 0, record: item.id, source: item.source, verifiedBy: item.verifier,
+        disqualified: disqualifiedEntrants.has(entrant),
       });
     }
     values.sort((a, b) => a.timeMs - b.timeMs || a.entrant.localeCompare(b.entrant));
